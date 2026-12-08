@@ -1,3 +1,4 @@
+import {registrationDetailsCsv} from "./registration-details-export.mjs?v=1";
 import {buildStudentAnnouncement} from "./student-announcement.js?v=1.0.2";
 
 import { db, auth } from "../../shared/js/firebase-app.js";
@@ -997,7 +998,7 @@ async function viewRegistrations(id){
     <thead><tr><th>#</th><th>姓名</th><th>單位／班級</th><th>學號／職員編號</th><th>聯絡電話</th><th>生理性別</th>${a.fixedFields?.birthDate?"<th>出生年月日</th>":""}${a.fixedFields?.nationalId?"<th>身分證字號</th>":""}<th>餐點</th>${a.multiSessionEnabled?"<th>可參加場次</th><th>老師安排場次</th>":""}${custom.map(f=>`<th>${esc(f.label)}</th>`).join("")}<th>操作</th></tr></thead>
     <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td>${esc(r.department)}</td><td>${esc(r.studentId)}</td><td>${esc(r.phone)}</td><td>${esc(r.biologicalSex||"")}</td>${a.fixedFields?.birthDate?`<td>${esc(r.birthDate||"")}</td>`:""}${a.fixedFields?.nationalId?`<td>${esc(maskNationalId(r.nationalId||""))}</td>`:""}<td>${esc(r.meal)}</td>${a.multiSessionEnabled?`<td>${esc((r.availableSessions||[]).map(x=>sessionLabel(a,x)).join("、"))}</td><td><select class="field assigned-session-select" data-activity="${id}" data-reg="${esc(r.docId)}"><option value="">未安排</option>${(a.sessions||[]).map(x=>`<option value="${esc(x.id)}" ${r.assignedSession===x.id?"selected":""}>${esc(sessionLabel(a,x.id))}</option>`).join("")}</select></td>`:""}${custom.map(f=>`<td>${esc(Array.isArray(r.customAnswers?.[f.label])?r.customAnswers[f.label].join("、"):(r.customAnswers?.[f.label]||""))}</td>`).join("")}<td><button class="ghost-btn" data-edit-reg="${id}" data-student="${esc(r.docId)}">修改</button><button class="ghost-btn danger-btn" data-delete-reg="${id}" data-student="${esc(r.docId)}">刪除</button></td></tr>`).join("")}</tbody>
   </table>` : '<div class="empty">目前沒有人報名</div>';
-  setHtml("modalContent", `<button class="modal-close" data-modal-close type="button">×</button><h2 data-registration-list>${esc(a.title)}｜報名名單 <span class="quick-count">${rows.length} 人</span></h2>${table}<div class="registration-download-actions"><button class="primary-btn" data-export-regs="${id}">下載簽到表</button>${(a.fixedFields?.birthDate || a.fixedFields?.nationalId) ? `<button class="ghost-btn" data-export-insurance="${id}">下載保險名單</button>` : ""}<button type="button" class="ghost-btn" data-registration-notes="${esc(id)}">備註名單</button></div>`);
+  setHtml("modalContent", `<button class="modal-close" data-modal-close type="button">×</button><h2 data-registration-list>${esc(a.title)}｜報名名單 <span class="quick-count">${rows.length} 人</span></h2>${table}<div class="registration-download-actions"><button class="primary-btn" data-export-regs="${id}">下載簽到表</button><button type="button" class="ghost-btn" data-export-registration-details="${esc(id)}">下載餐點與報名資訊</button>${(a.fixedFields?.birthDate || a.fixedFields?.nationalId) ? `<button class="ghost-btn" data-export-insurance="${id}">下載保險名單</button>` : ""}<button type="button" class="ghost-btn" data-registration-notes="${esc(id)}">備註名單</button></div>`);
   $("modal")?.classList.remove("hidden");
   document.querySelectorAll(".assigned-session-select").forEach(el=>el.onchange=async()=>{await updateDoc(doc(db,"activities",el.dataset.activity,"registrations",el.dataset.reg),{assignedSession:el.value,updatedAt:serverTimestamp()});});
 }
@@ -1079,6 +1080,17 @@ async function exportRegistrations(id){
     console.error("Sign-in Word export failed",err);
     alert("簽到表下載失敗："+(err?.message||err));
   }
+}
+
+async function exportRegistrationDetails(id){
+  const activity=activities.find(a=>a.id===id);if(!activity)return alert("找不到活動資料。");
+  try{
+    const snap=await getDocs(collection(db,"activities",id,"registrations"));
+    const rows=snap.docs.map(d=>({...d.data(),docId:d.id}));
+    if(!rows.length)return alert("目前沒有報名資料可匯出。");
+    const filename=String(activity.title||"活動").replace(/[\\/:*?"<>|]/g,"_")+"_餐點與報名資訊.csv";
+    downloadFile(filename,registrationDetailsCsv(activity,rows),"text/csv;charset=utf-8");
+  }catch(error){console.error("Registration details export failed",error);alert("報名資訊下載失敗："+(error?.message||error));}
 }
 
 async function exportInsuranceList(id){
@@ -2189,6 +2201,9 @@ document.addEventListener("click", async (e) => {
 
   const regs = e.target.closest("[data-export-regs]");
   if(regs) return exportRegistrations(regs.dataset.exportRegs);
+
+  const details=e.target.closest("[data-export-registration-details]");
+  if(details)return exportRegistrationDetails(details.dataset.exportRegistrationDetails);
 
   const insurance = e.target.closest("[data-export-insurance]");
   if(insurance) return exportInsuranceList(insurance.dataset.exportInsurance);
