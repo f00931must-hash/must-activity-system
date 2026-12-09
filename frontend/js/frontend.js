@@ -1,3 +1,4 @@
+import { sortActivitiesForDisplay } from "./activity-display-order.mjs?v=20261209";
 import { db } from "../shared/js/firebase-app.js";
 import { collection, doc, getDoc, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 const $ = id => document.getElementById(id);
@@ -29,7 +30,7 @@ function effectiveStatus(a){
 }
 function renderActivities(){
  const st=$("statusFilter")?.value||"",term=$("semesterFilter")?.value||"";
- const rows=activities.filter(a=>(!st||effectiveStatus(a)===st)&&(!term||`${a.academicYear||""}-${a.semester||""}`===term));
+ const rows=sortActivitiesForDisplay(activities.filter(a=>(!st||effectiveStatus(a)===st)&&(!term||`${a.academicYear||""}-${a.semester||""}`===term)),effectiveStatus);
  $("activityList").innerHTML=rows.length?rows.map(activityCard).join(""):'<div class="empty">目前沒有符合條件的活動。</div>';
 }
 async function lookupRegistrations(){

@@ -8,6 +8,7 @@ const presentation=fs.readFileSync('frontend/js/bookmark-navigation.js','utf8');
 async function setup(){
  const dom=new JSDOM(html,{url:'https://example.test/frontend/',runScripts:'outside-only'}),w=dom.window;
  const reads=[];
+ w.sortActivitiesForDisplay=(await import("../frontend/js/activity-display-order.mjs")).sortActivitiesForDisplay;
  const fixtures=[{id:'open',title:'活動甲',published:true,status:'open',academicYear:'115',semester:'1',date:'2026-12-16',capacity:10,registeredCount:3,attachments:[{url:'https://example.test/poster.jpg'},{url:'https://example.test/info.pdf'}]}, {id:'feedback',title:'活動乙',status:'feedback',academicYear:'115',semester:'1',date:'2026-12-01'}, {id:'closed',title:'活動丙',status:'closed',academicYear:'114',semester:'2',date:'2026-01-01'}, {id:'draft',title:'草稿',status:'draft'},{id:'private',title:'未發布',published:false,status:'open'}];
  w.db={};w.collection=w.query=w.orderBy=(...args)=>args;w.doc=(...args)=>args;
  w.getDocs=async q=>{reads.push(q);return {docs:fixtures.map(a=>({id:a.id,data:()=>JSON.parse(JSON.stringify(a))}))}};
